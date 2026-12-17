@@ -6,7 +6,7 @@
 
   let P = load();
   let ui = Object.assign({ tab: 'design', sel: null, group: true }, readJSON(UIKEY) || {});
-  const TABS = ['design', 'cutlist', 'layout', 'settings'];
+  const TABS = ['design', '3d', 'cutlist', 'layout', 'settings'];
   if (TABS.includes(location.hash.slice(1))) ui.tab = location.hash.slice(1);
   window.addEventListener('hashchange', () => {
     const t = location.hash.slice(1);
@@ -63,6 +63,8 @@
       const R = compute();
       replace('sidebar', sidebar(R));
       replace('preview', preview(R));
+    } else if (ui.tab === '3d') {
+      mount3d(compute());
     }
   }
   function replace(id, node) {
@@ -155,10 +157,11 @@
       const el = app.querySelector(`[data-k="${focusK}"]`);
       if (el) el.focus();
     }
+    if (ui.tab === '3d') mount3d(R);
   }
 
   function header() {
-    const tabs = [['design', 'Cabinets'], ['cutlist', 'Cut list'], ['layout', 'Sheet layout'], ['settings', 'Materials & settings']];
+    const tabs = [['design', 'Cabinets'], ['3d', '3D view'], ['cutlist', 'Cut list'], ['layout', 'Sheet layout'], ['settings', 'Materials & settings']];
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'hidden' });
     fileInput.addEventListener('change', async () => {
       const f = fileInput.files[0];
@@ -188,6 +191,7 @@
     if (ui.tab === 'cutlist') return h('main', { class: 'page' }, cutListPage(R));
     if (ui.tab === 'layout') return h('main', { class: 'page' }, layoutPage(R));
     if (ui.tab === 'settings') return h('main', { class: 'page' }, settingsPage());
+    if (ui.tab === '3d') return h('main', { class: 'page3d' }, view3dPage(R));
     return h('main', { class: 'design' }, sidebar(R), editor(), preview(R));
   }
 
@@ -455,6 +459,57 @@
           h('p', { class: 'muted' }, `Guillotine cuts with a ${fmtU(S.kerf)} kerf${S.trim ? `, ${fmtU(S.trim)} edge trim` : ''}. Grain runs left to right${S.allowRotate ? '; parts may be rotated' : ''}. Hover a part for details.`)),
         h('div', { class: 'actions no-print' }, check(S, 'allowRotate', 'Allow rotating grained parts'), h('button', { class: 'ghost', onclick: () => window.print() }, 'Print'))),
       blocks);
+  }
+
+  // ------------------------------------------------------------------ 3D tab
+  function view3dPage(R) {
+    const V = P.settings.view;
+    if (!P.cabinets.length) return h('p', { class: 'muted pad' }, 'Add some cabinets first.');
+    const color = (key, label) => h('label', { class: 'check' },
+      h('input', { type: 'color', value: V[key], oninput: (e) => { V[key] = e.target.value; commitSoft(); } }), h('span', {}, label));
+    const c = selected();
+    const n = P.cabinets.reduce((a, x) => a + Math.max(1, x.qty || 1), 0);
+    const info = c
+      ? h('div', { class: 'sel-info' },
+        h('b', {}, c.name), ` ${fmt(c.width)} × ${fmt(c.height)} × ${fmt(c.depth)}`, c.qty > 1 ? ` ×${c.qty}` : '',
+        h('button', { class: 'ghost small', onclick: () => { ui.tab = 'design'; history.replaceState(null, '', '#design'); commit(); } }, 'Edit'))
+      : h('div', { class: 'sel-info muted' }, 'Click a cabinet to select it.');
+    const snapshot = () => {
+      const url = CAB.view3dSnapshot && CAB.view3dSnapshot();
+      if (!url) return;
+      const a = h('a', { href: url, download: `${slug()}-3d.png` });
+      document.body.append(a); a.click(); a.remove();
+    };
+    return h('div', { class: 'view3d-wrap' },
+      h('div', { class: 'toolbar3d no-print' },
+        check(V, 'showFronts', 'Doors & drawer fronts', { soft: true }),
+        check(V, 'countertop', 'Countertop', { soft: true }),
+        h('label', { class: 'check' }, h('span', {}, 'Wall cabinets start at'), h('span', { class: 'inline-dim' }, dim(V, 'wallBottom', { k: 'v3wb' })), h('span', { class: 'muted' }, 'above floor')),
+        color('finish', 'Face frame & fronts'),
+        color('counterColor', 'Countertop'),
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'ghost small', onclick: () => CAB.view3dReset && CAB.view3dReset() }, 'Reset view'),
+        h('button', { class: 'ghost small', onclick: () => CAB.view3dReset && CAB.view3dReset('front') }, 'Front view'),
+        h('button', { class: 'ghost small', onclick: snapshot }, 'Save image')),
+      h('div', { id: 'view3d', class: 'view3d' }, h('div', { class: 'loading' }, 'Loading 3D…')),
+      h('div', { class: 'status3d' }, info,
+        h('span', { class: 'muted small' }, `${n} cabinet${n === 1 ? '' : 's'} in list order: base and wall cabinets each follow their own row; tall cabinets span both. Drag to orbit, right-drag to pan, scroll to zoom.`)));
+  }
+
+  function mount3d(R) {
+    const host = document.getElementById('view3d');
+    if (!host) return;
+    CAB.loadThree().then(() => {
+      if (ui.tab !== '3d' || !host.isConnected) return;
+      const l = host.querySelector('.loading');
+      if (l) l.remove();
+      const V = P.settings.view;
+      const layout = CAB.layoutScene(P, R, V);
+      CAB.mount3d(host, layout, {
+        finish: V.finish, counterColor: V.counterColor, selectedId: ui.sel,
+        onSelect: (id) => { if (id && id !== ui.sel) { ui.sel = id; commit(); } },
+      });
+    }).catch((e) => { host.textContent = '3D view could not load: ' + e.message; });
   }
 
   // ------------------------------------------------------------------ settings tab

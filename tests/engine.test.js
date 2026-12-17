@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-for (const f of ['units', 'defaults', 'engine', 'optimizer']) require(path.join(__dirname, '..', 'js', f + '.js'));
+for (const f of ['units', 'defaults', 'engine', 'optimizer', 'scene']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const CAB = globalThis.CAB;
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: expected ${b}, got ${a}`);
@@ -166,4 +166,33 @@ test('example project computes and plans', () => {
   assert.ok(plan.cost > 0);
   const merged = CAB.consolidate(R.parts, true);
   assert.ok(merged.length < R.parts.length);
+});
+
+test('3D layout lines cabinets up along the wall', () => {
+  const p = CAB.newProject(true); // B1 36, B2 24, B3 18, W1 30, W2 15
+  const R = CAB.computeProject(p);
+  const L = CAB.layoutScene(p, R, { wallBottom: 54 });
+  const at = (name) => L.cabinets.find((c) => c.name === name);
+  close(at('B1').x, 0, 'B1 x'); close(at('B2').x, 36, 'B2 x'); close(at('B3').x, 60, 'B3 x');
+  close(at('W1').x, 0, 'W1 starts above B1'); close(at('W2').x, 30, 'W2 x');
+  close(at('W1').y, 54, 'wall height');
+  close(L.bounds.x1, 78, 'run length');
+  // one merged countertop across the three bases, 1.5" thick on top of 34.5" boxes
+  const counters = L.boxes.filter((b) => b.mat === 'counter');
+  assert.equal(counters.length, 1);
+  close(counters[0].x1 - counters[0].x0, 78, 'countertop length');
+  close(counters[0].y1, 36, 'counter height');
+  // every box has positive size and sits on or above the floor, in front of the wall
+  for (const b of L.boxes) assert.ok(b.x1 > b.x0 && b.y1 > b.y0 && b.z1 > b.z0 && b.y0 >= -1e-9 && b.z0 >= -1e-9);
+
+  // a tall cabinet pushes both rows past it; qty makes copies
+  const t = CAB.makeCabinet('tall', 'faceframe'); t.name = 'T1'; t.qty = 2;
+  p.cabinets.push(t);
+  const L2 = CAB.layoutScene(p, CAB.computeProject(p), { countertop: false });
+  close(L2.cabinets.find((c) => c.name === 'T1 (1/2)').x, 78, 'tall after the longer row');
+  close(L2.cabinets.find((c) => c.name === 'T1 (2/2)').x, 102, 'second copy');
+  assert.equal(L2.boxes.some((b) => b.mat === 'counter'), false);
+  // hiding fronts removes doors and pulls
+  const L3 = CAB.layoutScene(p, CAB.computeProject(p), { showFronts: false });
+  assert.equal(L3.boxes.some((b) => b.mat === 'front' || b.mat === 'pull'), false);
 });

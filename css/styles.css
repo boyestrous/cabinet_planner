@@ -154,3 +154,19 @@ svg.stick { width: 100%; height: auto; display: block; margin-bottom: .35rem; fo
   .tbl tr { break-inside: avoid; }
 }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+
+/* 3D view */
+main.page3d { padding: .75rem 1rem 1rem; }
+.view3d-wrap { display: flex; flex-direction: column; gap: .5rem; height: calc(100vh - 4.6rem); min-height: 420px; }
+.toolbar3d { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .4rem .75rem; }
+.toolbar3d .check { margin: 0; }
+.toolbar3d input[type=color] { width: 2rem; height: 1.6rem; padding: 0 .1rem; }
+.toolbar3d .inline-dim input { width: 4.5rem; }
+.toolbar3d .spacer { flex: 1; }
+.view3d { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #eae6df; }
+.view3d canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.view3d canvas:active { cursor: grabbing; }
+.view3d .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.status3d { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.sel-info { display: flex; gap: .5rem; align-items: center; }
+.pad { padding: 1rem; }

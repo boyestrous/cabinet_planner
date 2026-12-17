@@ -63,6 +63,8 @@
     allowRotate: false, // rotate grained parts on sheets
     lumberWaste: 0.15,
     bandWaste: 0.1,
+    // 3D view
+    view: { wallBottom: 54, countertop: true, showFronts: true, finish: '#d9b88a', counterColor: '#cfcac3' },
   });
 
   CAB.blankCabinet = () => ({

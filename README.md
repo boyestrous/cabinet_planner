@@ -18,6 +18,12 @@ Use **Save file** / **Open…** to keep projects as JSON files.
   - face frame stile/rail widths, center stile, scribe overhang, overlay or inset fronts
   - front layout: a stack of door / drawer / false front / open sections (blank height = auto)
 - **Drawings**: a front elevation and a side section of every cabinet, so you can check the geometry.
+- **3D view**: every cabinet lined up along a wall, with face frames, shelves, doors, drawer fronts,
+  pulls and an optional countertop. You can orbit, pan and zoom, and click a cabinet to select it.
+  You can hide the fronts to see inside, set the wall-cabinet height and colours, and save a PNG.
+  Layout follows the cabinet list order: base cabinets fill the lower row, wall cabinets fill the
+  upper row, and a tall cabinet starts after whichever row is longer, then both rows continue past it.
+  `Quantity` places that many copies side by side.
 - **Cut list**: parts grouped by material with actual thicknesses. Identical parts are merged
   across cabinets. Includes a CSV export and print view.
 - **Shopping list**: sheet counts, lumber boards and board feet, edge banding, cost estimate, and
@@ -54,6 +60,9 @@ js/defaults.js   materials, settings, presets, example project
 js/engine.js     cabinet → parts, fronts, drawer boxes, hardware
 js/optimizer.js  sheet nesting & linear stock cutting
 js/render.js     SVG drawings
+js/scene.js      cabinet run → positioned 3D boxes (pure, tested)
+js/view3d.js     three.js viewer (loaded on demand)
+vendor/three/    three.js r147 + OrbitControls (MIT), vendored so it works offline and on Pages
 js/app.js        UI
 ```
 
